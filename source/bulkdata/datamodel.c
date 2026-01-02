@@ -50,14 +50,24 @@ static void *process_rp_thread(void *data)
 {
     (void) data;//To fix compiler warning
     cJSON *reportProfiles = NULL;
+     bool shouldContinue = true;
 
     T2Debug("%s ++in\n", __FUNCTION__);
 
-    while(!stopProcessing)
+    while(shouldContinue)
     {
-        pthread_mutex_lock(&rpMutex);
-        T2Info("%s: Waiting for event from tr-181 \n", __FUNCTION__);
-        pthread_cond_wait(&rpCond, &rpMutex);
+        pthread_mutex_lock(&rpMutex); 
+	shouldContinue = !stopProcessing;
+        if(!shouldContinue)
+        {
+            pthread_mutex_unlock(&rpMutex);
+            break;
+        }
+	T2Info("%s: Waiting for event from tr-181 \n", __FUNCTION__);
+        while(t2_queue_count(rpQueue) == 0 && !stopProcessing)
+        {
+            pthread_cond_wait(&rpCond, &rpMutex);
+        }
 
         T2Debug("%s: Received wake up signal \n", __FUNCTION__);
         if(t2_queue_count(rpQueue) > 0)
@@ -67,10 +77,10 @@ static void *process_rp_thread(void *data)
             {
                 ReportProfiles_ProcessReportProfilesBlob(reportProfiles, T2_RP);
                 cJSON_Delete(reportProfiles);
-                // Unused value reportProfiles
-            }
+                // Unused value reportProfiles          
+	    }
         }
-        pthread_mutex_unlock(&rpMutex);
+	pthread_mutex_unlock(&rpMutex);
     }
     T2Debug("%s --out\n", __FUNCTION__);
     return NULL;
@@ -80,14 +90,26 @@ static void *process_tmprp_thread(void *data)
 {
     (void) data;//To fix compiler warning
     cJSON *tmpReportProfiles = NULL;
+    bool shouldContinue = true;
 
     T2Debug("%s ++in\n", __FUNCTION__);
 
-    while(!stopProcessing)
+    while(!shouldContinue)
     {
         pthread_mutex_lock(&tmpRpMutex);
+	pthread_mutex_lock(&rpMutex);
+        shouldContinue = !stopProcessing;
+        pthread_mutex_unlock(&rpMutex);
+        if(!shouldContinue)
+        {
+            pthread_mutex_unlock(&tmpRpMutex);
+            break;
+        }
         T2Info("%s: Waiting for event from tr-181 \n", __FUNCTION__);
-        pthread_cond_wait(&tmpRpCond, &tmpRpMutex);
+        while(t2_queue_count(tmpRpQueue) == 0 && !stopProcessing)
+        {
+            pthread_cond_wait(&tmpRpCond, &tmpRpMutex);
+        }
 
         T2Debug("%s: Received wake up signal \n", __FUNCTION__);
         if(t2_queue_count(tmpRpQueue) > 0)
@@ -110,10 +132,23 @@ static void *process_msg_thread(void *data)
 {
     (void) data;//To fix compiler warning
     struct __msgpack__ *msgpack;
-    while(!stopProcessing)
+    bool shouldContinue = true;
+
+    while(shouldContinue)
     {
         pthread_mutex_lock(&rpMsgMutex);
-        pthread_cond_wait(&msg_Cond, &rpMsgMutex);
+	pthread_mutex_lock(&rpMutex);
+        shouldContinue = !stopProcessing;
+        pthread_mutex_unlock(&rpMutex);
+        if(!shouldContinue)
+        {
+            pthread_mutex_unlock(&rpMsgMutex);
+            break;
+        }
+        while(t2_queue_count(rpMsgPkgQueue) == 0 && !stopProcessing)
+        {
+            pthread_cond_wait(&msg_Cond, &rpMsgMutex);
+        }
         if(t2_queue_count(rpMsgPkgQueue) > 0)
         {
             msgpack = (struct __msgpack__ *)t2_queue_pop(rpMsgPkgQueue);
@@ -275,14 +310,17 @@ T2ERROR datamodel_MsgpackProcessProfile(char *str, int strSize)
     msgpack->msgpack_blob = str;
     msgpack->msgpack_blob_size = strSize;
     pthread_mutex_lock(&rpMsgMutex);
+    pthread_mutex_lock(&rpMutex);
     if (!stopProcessing)
     {
-        t2_queue_push(rpMsgPkgQueue, (void *)msgpack);
+        pthread_mutex_unlock(&rpMutex);
+	t2_queue_push(rpMsgPkgQueue, (void *)msgpack);
         pthread_cond_signal(&msg_Cond);
     }
     else
     {
-        free(msgpack->msgpack_blob);
+        pthread_mutex_unlock(&rpMutex);
+	free(msgpack->msgpack_blob);
         free(msgpack);
         T2Error("Datamodel not initialized, dropping request \n");
     }
