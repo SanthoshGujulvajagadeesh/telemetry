@@ -120,7 +120,56 @@ TEST_F(datamodelTestFixture, datamodel_init)
 {
     EXPECT_EQ(T2ERROR_SUCCESS, datamodel_init());
 }
+TEST_F(datamodelTestFixture, datamodel_init_rpQueue_failure)
+{
+    // Save original function pointer
+    void* (*orig_t2_queue_create)() = t2_queue_create;
+    // Lambda that returns NULL on first call, then falls through
+    static int callCount = 0;
+    auto failOnceCreate = []() -> void* {
+        callCount++;
+        if (callCount == 1) return nullptr;
+        return (void*)0x1; // Dummy non-NULL for other calls
+    };
+    // Patch the function pointer: the build system must allow this (linker weak symbols or define as a macro in test)
+    t2_queue_create = (typeof(t2_queue_create))failOnceCreate;
+    EXPECT_EQ(T2ERROR_FAILURE, datamodel_init());
+    // Restore function and call count
+    t2_queue_create = orig_t2_queue_create;
+    callCount = 0;
+}
 
+// Unit test to cover failure when rpMsgPkgQueue creation fails
+TEST_F(datamodelTestFixture, datamodel_init_rpMsgPkgQueue_failure)
+{
+    void* (*orig_t2_queue_create)() = t2_queue_create;
+    static int callCount = 0;
+    auto failSecondCreate = []() -> void* {
+        callCount++;
+        if (callCount == 2) return nullptr;
+        return (void*)0x1;
+    };
+    t2_queue_create = (typeof(t2_queue_create))failSecondCreate;
+    EXPECT_EQ(T2ERROR_FAILURE, datamodel_init());
+    t2_queue_create = orig_t2_queue_create;
+    callCount = 0;
+}
+
+// Unit test to cover failure when tmpRpQueue creation fails
+TEST_F(datamodelTestFixture, datamodel_init_tmpRpQueue_failure)
+{
+    void* (*orig_t2_queue_create)() = t2_queue_create;
+    static int callCount = 0;
+    auto failThirdCreate = []() -> void* {
+        callCount++;
+        if (callCount == 3) return nullptr;
+        return (void*)0x1;
+    };
+    t2_queue_create = (typeof(t2_queue_create))failThirdCreate;
+    EXPECT_EQ(T2ERROR_FAILURE, datamodel_init());
+    t2_queue_create = orig_t2_queue_create;
+    callCount = 0;
+}
 //datamodel_processProfile success test
 //Testing the Processing of reportprofiles json blob
 
