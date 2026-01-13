@@ -17,6 +17,7 @@
 #include "test/mocks/rdkconfigMock.h"
 #include "test/mocks/VectorMock.h"
 #include "test/bulkdata/SchedulerMock.h"
+#include "test/bulkdata/profileMock.h"
 
 using namespace std;
 
@@ -49,7 +50,7 @@ rbusMock *g_rbusMock = NULL;
 rdkconfigMock *g_rdkconfigMock = nullptr;
 extern VectorMock *g_vectorMock;
 extern SchedulerMock *g_schedulerMock;
-
+extern profileMock* g_profileMock;
 class ProfileTest : public ::testing::Test {
 protected:
     void SetUp() override 
@@ -60,6 +61,7 @@ protected:
 	g_rdkconfigMock = new rdkconfigMock();
 	g_vectorMock = new VectorMock();
 	g_schedulerMock = new SchedulerMock();
+	g_profileMock = new profileMock();
     }
     void TearDown() override 
     {
@@ -69,6 +71,7 @@ protected:
        delete g_rdkconfigMock;
        delete g_vectorMock;
        delete g_schedulerMock;
+       delete g_profileMock;
 
         g_fileIOMock = nullptr;
         g_systemMock = nullptr;
@@ -76,6 +79,7 @@ protected:
 	g_rdkconfigMock = nullptr;
 	g_vectorMock = nullptr;
 	g_schedulerMock = nullptr;
+	g_profileMock = nullptr;
     }
 };
 #if 1
@@ -1174,6 +1178,16 @@ TEST_F(ProfileTest, InitProfileList_Success) {
     Vector_Destroy(configlist, free);
 }
 #endif
+
+TEST_F(ProfileTest, enableProfile_success) {
+    EXPECT_CALL(*g_profileMock, enableProfile(::testing::StrEq("test_profile")))
+        .Times(1)
+        .WillOnce(::testing::Return(T2ERROR_SUCCESS));
+    // Call the function directly, this will hit your mock!
+    T2ERROR ret = enableProfile("test_profile");
+    EXPECT_EQ(T2ERROR_SUCCESS,ret);
+}
+
 // Test profileWithNameExists
 TEST_F(ProfileTest, ProfileWithNameExists_NotInitialized) {
     bool exists = false;
