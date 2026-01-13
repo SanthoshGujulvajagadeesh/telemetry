@@ -27,7 +27,7 @@ libtelemetry_msgsender_la_SOURCES = telemetry_busmessage_sender.c
 libtelemetry_msgsender_la_LDFLAGS = -shared
 libtelemetry_msgsender_la_LIBADD = -lrbus ${top_builddir}/source/utils/libt2utils.la
 if ENABLE_CCSP_SUPPORT
-libtelemetry_msgsender_la_LIBADD += -lccsp_common
+libtelemetry_msgsender_la_LIBADD += -lccsp_common_lite
 endif
 libtelemetry_msgsender_la_CPPFLAGS = -fPIC -I${PKG_CONFIG_SYSROOT_DIR}$(includedir)/dbus-1.0 \
                                 -I${PKG_CONFIG_SYSROOT_DIR}$(libdir)/dbus-1.0/include \
@@ -41,7 +41,7 @@ bin_PROGRAMS = telemetry2_0_client
 telemetry2_0_client_SOURCES = telemetry_client.c telemetry_busmessage_sender.c
 telemetry2_0_client_LDADD = -lrbus ${top_builddir}/source/utils/libt2utils.la -lpthread
 if ENABLE_CCSP_SUPPORT
-telemetry2_0_client_LDADD += -lccsp_common
+telemetry2_0_client_LDADD += -lccsp_common_lite
 endif
 telemetry2_0_client_CPPFLAGS = -fPIC -I${PKG_CONFIG_SYSROOT_DIR}$(includedir)/dbus-1.0 \
                                 -I${PKG_CONFIG_SYSROOT_DIR}$(libdir)/dbus-1.0/include \
